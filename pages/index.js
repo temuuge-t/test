@@ -1,43 +1,82 @@
+"use client"; // needed for client-side hooks
+
 import { useEffect, useState } from "react";
 
 export default function HomePage() {
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    async function fetchData() {
-      const res = await fetch("/api/nasa-weather?lat=47.92&lon=106.92");
-      const json = await res.json();
-      setData(json);
-      console.log("Data fetched in component:", json);
+    // Check if geolocation is supported
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser.");
+      setLoading(false);
+      return;
     }
-    fetchData();
+
+    // Get user location
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+
+        try {
+          const res = await fetch(
+            `/api/nasa-weather?lat=${latitude}&lon=${longitude}`
+          );
+          const json = await res.json();
+          console.log("NASA Weather Data for user location:", json);
+          console.log("User location:", { latitude, longitude });
+          setData(json);
+        } catch (err) {
+          console.error("Failed to fetch NASA data:", err);
+          setError("Failed to fetch NASA data.");
+        } finally {
+          setLoading(false);
+        }
+      },
+      (err) => {
+        console.error("Geolocation error:", err);
+        setError("Unable to retrieve your location.");
+        setLoading(false);
+      }
+    );
   }, []);
 
   return (
     <main className="p-6">
       <h1 className="text-2xl font-bold mb-4">NASA Weather Data</h1>
-      {data ? (
-        <>
-          <h2 className="text-xl">Temperature</h2>
-          <div className="grid grid-cols-4 gap-4">
-            {data.temperature.map((d) => (
-              <div className="mb-6 border" key={d.date}>
-                <p key={d.date}>
-                  Temps {d.date}: {d.value} {d.unit}
-                </p>
-              </div>
-            ))}
-            {data.windSpeed.map((d) => (
-              <div className="mb-6 border" key={d.date}>
-                <p key={d.date}>
-                  Wind Speed {d.date}: {d.value} {d.unit}
-                </p>
-              </div>
-            ))}
+      {loading && <p>Loading...</p>}
+      {error && <p className="text-red-500">{error}</p>}
+      {data && (
+        <div className="space-y-8">
+          <div className="space-y-4">
+            <p className="text-xl">Temperatures:</p>
+            <div className="grid grid-cols-3 gap-4">
+              {data.temperature.map((d) => (
+                <div key={d.date} className="border p-2 rounded">
+                  <p>Date: {d.date}
+                  </p>
+                  <p>Temperature: {d.value}{d.unit}</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </>
-      ) : (
-        <p>Loading...</p>
+          <div className="space-y-4">
+            <p className="text-xl">Wind Speeds:</p>
+            <div className="grid grid-cols-3 gap-4">
+              {data.windSpeed.map((d) => (
+                <div key={d.date} className="border p-2 rounded">
+                  <p>Date: {d.date}
+                  </p>
+                  <p>Wind Speeds: {d.value}{d.unit}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+
       )}
     </main>
   );
